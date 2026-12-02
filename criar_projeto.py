@@ -6,7 +6,7 @@ Como usar (dentro da pasta do repositório clonado, com o gh logado):
     python criar_projeto.py --dry-run   # só mostra o que vai criar
     python criar_projeto.py             # cria de verdade
 
-Se rodar de novo, ele pula as issues que já existem (mesmo título).
+Se rodar de novo, ele não repete as issues (mesmo título), mas liga ao Project e põe as datas nas que já existem.
 """
 import json
 import subprocess
@@ -155,6 +155,8 @@ def gh(*args, check=True):
         print("   $", " ".join(cmd))
         return ""
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    if not check and r.returncode != 0:
+        print("   AVISO (continuando):", " ".join(cmd[:4]), "->", (r.stderr or "").strip()[:200])
     if check and r.returncode != 0:
         print("ERRO:", " ".join(cmd), "\n", r.stderr)
         sys.exit(1)
@@ -214,25 +216,32 @@ def main():
         campos = gh_json("project", "field-list", numero, "--owner", owner,
                          "--format", "json")["fields"]
         ids = {c["name"]: c["id"] for c in campos}
+        faltam = [n for n in ("Start date", "Target date") if n not in ids]
+        if faltam:
+            print("ERRO: o Project não tem o(s) campo(s):", ", ".join(faltam))
+            print("Crie à mão: no Project, clique no + ao lado das colunas, escolha Date e dê o nome exato.")
+            print("Depois rode o script de novo com --project", numero)
+            sys.exit(1)
         f_ini, f_fim = ids["Start date"], ids["Target date"]
 
     print("4/5 Issues e datas no Project")
-    ja = set()
+    ja = {}
     if not DRY:
         for i in json.loads(gh("issue", "list", "--state", "all", "--limit", "300",
-                               "--json", "title") or "[]"):
-            ja.add(i["title"])
+                               "--json", "title,url") or "[]"):
+            ja[i["title"]] = i["url"]
 
     print("   (cada issue já recebe as datas no Project)")
     for titulo, mile, label, ini, fim, horas, pronto, feito in ISSUES:
-        if titulo in ja:
-            print("   já existe, pulando:", titulo)
-            continue
-        corpo = (f"**Estimativa:** {horas}h  \n**Período:** {ini[8:]}/{ini[5:7]} a {fim[8:]}/{fim[5:7]}\n\n"
-                 f"**Pronto quando:** {pronto}\n")
-        print(f"  - {titulo}  [{ini} -> {fim}]")
-        url = gh("issue", "create", "--title", titulo, "--body", corpo,
-                 "--label", label, "--milestone", mile)
+        existe = titulo in ja
+        print(f"  - {titulo}  [{ini} -> {fim}]" + ("  (já existia, só ligando ao Project)" if existe else ""))
+        if existe:
+            url = ja[titulo]
+        else:
+            corpo = (f"**Estimativa:** {horas}h  \n**Período:** {ini[8:]}/{ini[5:7]} a {fim[8:]}/{fim[5:7]}\n\n"
+                     f"**Pronto quando:** {pronto}\n")
+            url = gh("issue", "create", "--title", titulo, "--body", corpo,
+                     "--label", label, "--milestone", mile)
         if DRY:
             item = "ITEM"
         else:
@@ -242,7 +251,7 @@ def main():
            "--field-id", f_ini, "--date", ini)
         gh("project", "item-edit", "--id", item, "--project-id", proj_id,
            "--field-id", f_fim, "--date", fim)
-        if feito:
+        if feito and not existe:
             gh("issue", "close", url or "URL", "--reason", "completed")
 
     print("\nPronto! No Project, crie a visão Roadmap (veja o passo a passo).")
