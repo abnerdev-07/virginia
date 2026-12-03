@@ -45,16 +45,41 @@ A moeda é **Suprimentos**, o que Neville junta para sobreviver (mantimentos, ma
 
 Isso cria a decisão central do jogo: gastar agora em uma defesa ou guardar para uma melhor.
 
-## 5. Geração procedural
+## 5. Geração procedural do mapa
 
-A cada noite o jogo gera um layout novo a partir de uma seed:
+A cada noite o jogo gera um layout novo. O algoritmo não desenha nada: ele só produz os dados do mapa (uma grade com o que existe em cada casa). Depois, outra parte do jogo desenha esses dados no TileMap.
 
-- número e posição das fileiras usadas;
-- obstáculos no terreno (carros abandonados, entulho) que bloqueiam casas da grade;
-- pontos de nascimento dos vampiros;
-- pontos onde as caixas de Suprimentos aparecem.
+### Seed
 
-A mesma seed gera sempre o mesmo layout, o que facilita testar. O algoritmo exato será descrito na issue #5.
+A geração começa por uma **seed**, um número que inicia o sorteio. A mesma seed gera sempre o mesmo mapa, e seeds diferentes geram mapas diferentes. Isso permite repetir um mapa para testar um bug. Em cada partida o jogo sorteia uma seed nova, e a seed pode ser mostrada na tela.
+
+### O que muda de uma noite para outra
+
+- número de fileiras usadas;
+- posição dos obstáculos (carros abandonados, entulho), que bloqueiam casas da grade;
+- fileiras em que os vampiros nascem;
+- pontos onde as caixas de Suprimentos podem aparecer.
+
+### Algoritmo
+
+1. Receber uma seed (ou sortear uma) e iniciar o gerador de números aleatórios com ela.
+2. Sortear o número de fileiras da noite, entre 3 e 5, sobre uma grade de 9 colunas.
+3. Preencher a grade inteira com "vazio".
+4. **Obstáculos:** em cada fileira, sortear de 0 a 2 obstáculos em colunas livres. Nunca na primeira coluna (a da casa) e nunca na última (a de nascimento), para o jogo não ficar impossível.
+5. **Nascimento:** os vampiros nascem na última coluna. Em algumas noites, nem toda fileira recebe vampiros.
+6. **Suprimentos:** sortear de 4 a 6 casas livres como pontos onde as caixas podem aparecer.
+7. **Validação:** conferir que nenhuma fileira ficou totalmente bloqueada e que existem casas livres suficientes para colocar defesas. Se a conferência falhar, refazer o sorteio.
+8. Devolver a grade.
+
+### Regras que garantem que o mapa é jogável
+
+- a coluna da casa e a coluna de nascimento nunca recebem obstáculos;
+- toda fileira usada tem casas livres para defesas;
+- a mesma seed sempre produz o mesmo mapa.
+
+### Dificuldade
+
+O mesmo algoritmo serve para todas as noites. O que muda é a dificuldade: mais fileiras, mais vampiros e menos tempo de preparação. A noite 4 (relógio parado) usa o nível mais alto.
 
 ## 6. Estrutura: as noites
 
