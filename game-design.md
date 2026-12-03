@@ -126,3 +126,5 @@ O jogo é considerado entregável quando tem:
 ## 11. Assets
 
 Desenhados pelo autor ou baixados exclusivamente do itch.io, com a licença registrada na issue #6.
+
+okkk
