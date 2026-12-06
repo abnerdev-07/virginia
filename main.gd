@@ -5,7 +5,6 @@ const COLUMNS = 9
 const ROWS = 5
 
 const VAMPIRO_CENA = preload("res://vampiro.tscn")
-const Gerador = preload("res://gerador.gd")
 
 # custo, dano e cor provisórios
 const DEFESAS = {
@@ -23,6 +22,11 @@ const DURACAO_NOITE = 90.0
 # 0 gera mapa aleatório, outro valor repete o mapa
 const SEMENTE_FIXA = 0
 
+# caixas de suprimentos
+const INTERVALO_CAIXA = 5.0
+const DURACAO_CAIXA = 8.0
+const VALOR_CAIXA = 25
+
 var origem: Vector2
 var hover = Vector2i(-1, -1)
 
@@ -34,6 +38,9 @@ var vida_casa = VIDA_CASA_MAX
 var tempo_noite = 0.0
 var acabou = false
 var layout = {}
+
+var caixas = {}
+var prox_caixa = 2.0
 
 var tela_fim: CanvasLayer
 var msg_fim: Label
@@ -71,6 +78,7 @@ func _process(delta):
 		return
 
 	combate(delta)
+	atualizar_caixas(delta)
 
 
 func _unhandled_input(event):
@@ -86,7 +94,12 @@ func _unhandled_input(event):
 
 	if event is InputEventMouseButton and event.pressed and not acabou:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			colocar_defesa(hover)
+			# caixa tem prioridade sobre colocar defesa
+			if caixas.has(hover):
+				caixas.erase(hover)
+				suprimentos += VALOR_CAIXA
+			else:
+				colocar_defesa(hover)
 
 
 func colocar_defesa(cel):
@@ -136,6 +149,21 @@ func combate(delta):
 		if defesas[cel]["vida"] <= 0:
 			defesas[cel]["no"].queue_free()
 			defesas.erase(cel)
+
+
+func atualizar_caixas(delta):
+	# nova caixa num ponto do mapa que ainda não tem
+	prox_caixa -= delta
+	if prox_caixa <= 0:
+		prox_caixa = INTERVALO_CAIXA
+		var livres = layout["suprimentos"].filter(func(s): return not caixas.has(s))
+		if not livres.is_empty():
+			caixas[livres.pick_random()] = DURACAO_CAIXA
+
+	for cel in caixas.keys():
+		caixas[cel] -= delta
+		if caixas[cel] <= 0:
+			caixas.erase(cel)
 
 
 func criar_vampiro(fileira):
@@ -213,7 +241,7 @@ func _draw():
 		var py = origem.y + y * CELL_SIZE
 		draw_line(Vector2(origem.x, py), Vector2(origem.x + w, py), cinza)
 
-	# fileiras fechadas, obstáculos e suprimentos
+	# fileiras fechadas, obstáculos e pontos de suprimento
 	for r in ROWS:
 		if not layout["fileiras"].has(r):
 			draw_rect(Rect2(origem.x, origem.y + r * CELL_SIZE, w, CELL_SIZE), Color(0, 0, 0, 0.6))
@@ -223,6 +251,12 @@ func _draw():
 	for s in layout["suprimentos"]:
 		var p = origem + Vector2(s) * CELL_SIZE
 		draw_circle(p + Vector2(32, 32), 8, Color(1, 0.85, 0.2, 0.7))
+
+	# caixas pra coletar (fundo e borda)
+	for cel in caixas:
+		var r = Rect2(origem + Vector2(cel) * CELL_SIZE + Vector2(12, 12), Vector2(40, 40))
+		draw_rect(r, Color(0.9, 0.7, 0.2))
+		draw_rect(r, Color(0.4, 0.25, 0.05), false, 3.0)
 
 	if hover.x != -1 and not acabou:
 		var p = origem + Vector2(hover) * CELL_SIZE
