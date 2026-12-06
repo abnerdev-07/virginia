@@ -6,11 +6,14 @@ const ROWS = 5
 
 const VAMPIRO_CENA = preload("res://vampiro.tscn")
 
-# custo e cor provisórios
+# custo, dano e cor provisoria
 const DEFESAS = {
-	"alho": {"custo": 50, "cor": Color(0, 0.6, 0.2)},
-	"cruz": {"custo": 75, "cor": Color(0.9, 0.9, 0.9)},
+	"alho": {"custo": 50, "dano": 20.0, "cor": Color(0, 0.6, 0.2)},
+	"cruz": {"custo": 75, "dano": 10.0, "cor": Color(0.9, 0.9, 0.9)}
 }
+
+const VIDA_DEFESA = 100.0
+const DANO_VAMPIRO = 15.0
 
 var origem: Vector2
 var hover = Vector2i(-1, -1)
@@ -28,16 +31,17 @@ func _ready():
 	criar_vampiro(1)
 
 
-func _process(_delta):
+func _process(delta):
 	var m = get_local_mouse_position() - origem
 	var c = Vector2i(floori(m.x / CELL_SIZE), floori(m.y / CELL_SIZE))
-
 	if c.x < 0 or c.x >= COLUMNS or c.y < 0 or c.y >= ROWS:
 		c = Vector2i(-1, -1)
 
 	if c != hover:
 		hover = c
 		queue_redraw()
+
+	combate(delta)
 
 
 func _unhandled_input(event):
@@ -48,10 +52,13 @@ func _unhandled_input(event):
 		elif event.keycode == KEY_2:
 			selecionada = "cruz"
 			queue_redraw()
+		elif event.keycode == KEY_V:
+			# teste com vampiro em outra fileira
+			criar_vampiro(randi_range(0, ROWS - 1))
 
-	var clicou = event is InputEventMouseButton and event.pressed
-	if clicou and event.button_index == MOUSE_BUTTON_LEFT:
-		colocar_defesa(hover)
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			colocar_defesa(hover)
 
 
 func colocar_defesa(celula):
@@ -60,17 +67,46 @@ func colocar_defesa(celula):
 	var custo = DEFESAS[selecionada]["custo"]
 	if suprimentos < custo:
 		return
-
 	suprimentos -= custo
 
-	# placeholder: quadrado antes do sprite
+	# por enquanto é só um quadrado
 	var d = ColorRect.new()
 	d.size = Vector2(CELL_SIZE - 8, CELL_SIZE - 8)
 	d.color = DEFESAS[selecionada]["cor"]
 	d.position = origem + Vector2(celula) * CELL_SIZE + Vector2(4, 4)
 	add_child(d)
-	defesas[celula] = d
+	defesas[celula] = {"no": d, "tipo": selecionada, "vida": VIDA_DEFESA}
 	queue_redraw()
+
+
+func combate(delta):
+	var vampiros = get_tree().get_nodes_in_group("vampiros")
+
+	# vampiro bate na defesa quando encontra uma
+	for v in vampiros:
+		var col = floori((v.position.x - origem.x) / CELL_SIZE)
+		var cel = Vector2i(col, v.fileira)
+		v.bloqueado = defesas.has(cel)
+		if v.bloqueado:
+			defesas[cel]["vida"] -= DANO_VAMPIRO * delta
+
+	# defesa ataca o primeiro vampiro da frente
+	for cel in defesas:
+		var inicio = origem.x + cel.x * CELL_SIZE
+		var alvo = null
+		for v in vampiros:
+			if v.fileira != cel.y or v.position.x < inicio:
+				continue
+			if alvo == null or v.position.x < alvo.position.x:
+				alvo = v
+		if alvo != null:
+			alvo.levar_dano(DEFESAS[defesas[cel]["tipo"]]["dano"] * delta)
+
+	# remove defesa destruida
+	for cel in defesas.keys():
+		if defesas[cel]["vida"] <= 0:
+			defesas[cel]["no"].queue_free()
+			defesas.erase(cel)
 
 
 func criar_vampiro(fileira):
@@ -79,6 +115,7 @@ func criar_vampiro(fileira):
 	var x = origem.x + (COLUMNS - 1) * CELL_SIZE + meio
 	var y = origem.y + fileira * CELL_SIZE + meio
 	v.position = Vector2(x, y)
+	v.fileira = fileira
 	add_child(v)
 
 
@@ -108,5 +145,5 @@ func _draw():
 		var p = origem + Vector2(hover) * CELL_SIZE
 		draw_rect(Rect2(p, Vector2(CELL_SIZE, CELL_SIZE)), Color(1, 1, 0, 0.35))
 
-	var txt = "Suprimentos: %d   Defesa: %s (1 e 2)" % [suprimentos, selecionada]
+	var txt = "Suprimentos: %d   Defesa: %s (1, 2 e V)" % [suprimentos, selecionada]
 	draw_string(f, Vector2(origem.x, origem.y - 20), txt, 0, -1, 22)
