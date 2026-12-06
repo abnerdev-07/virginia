@@ -27,6 +27,17 @@ const INTERVALO_CAIXA = 5.0
 const DURACAO_CAIXA = 8.0
 const VALOR_CAIXA = 25
 
+# ondas: quantos vampiros e o intervalo entre eles
+const ONDAS = [
+	{"qtd": 3, "intervalo": 6.0},
+	{"qtd": 5, "intervalo": 4.5},
+	{"qtd": 8, "intervalo": 3.0}
+]
+const INICIO_PRIMEIRA_ONDA = 5.0
+const PAUSA_ENTRE_ONDAS = 8.0
+const VELOCIDADE_BASE = 30.0
+const AUMENTO_POR_ONDA = 6.0
+
 var origem: Vector2
 var hover = Vector2i(-1, -1)
 
@@ -42,6 +53,10 @@ var layout = {}
 var caixas = {}
 var prox_caixa = 2.0
 
+var onda = 0
+var restantes = 0
+var prox_vampiro = INICIO_PRIMEIRA_ONDA
+
 var tela_fim: CanvasLayer
 var msg_fim: Label
 
@@ -55,10 +70,7 @@ func _ready():
 	if semente == 0:
 		semente = randi()
 	layout = Gerador.gerar(semente, COLUMNS, ROWS)
-
-	# primeiro vampiro pra testar
-	if not layout["fileiras"].is_empty():
-		criar_vampiro(layout["fileiras"][0])
+	restantes = ONDAS[0]["qtd"]
 
 
 func _process(delta):
@@ -79,6 +91,7 @@ func _process(delta):
 
 	combate(delta)
 	atualizar_caixas(delta)
+	atualizar_ondas(delta)
 
 
 func _unhandled_input(event):
@@ -151,12 +164,32 @@ func combate(delta):
 			defesas.erase(cel)
 
 
+func atualizar_ondas(delta):
+	if onda >= ONDAS.size():
+		return
+	prox_vampiro -= delta
+	if prox_vampiro > 0:
+		return
+
+	criar_vampiro(layout["fileiras"].pick_random())
+	restantes -= 1
+	if restantes > 0:
+		prox_vampiro = ONDAS[onda]["intervalo"]
+		return
+
+	# acabou a onda, pausa antes da proxima
+	onda += 1
+	if onda < ONDAS.size():
+		restantes = ONDAS[onda]["qtd"]
+		prox_vampiro = PAUSA_ENTRE_ONDAS
+
+
 func atualizar_caixas(delta):
-	# nova caixa num ponto do mapa que ainda não tem
+	# nova caixa num ponto livre (sem caixa e sem defesa)
 	prox_caixa -= delta
 	if prox_caixa <= 0:
 		prox_caixa = INTERVALO_CAIXA
-		var livres = layout["suprimentos"].filter(func(s): return not caixas.has(s))
+		var livres = layout["suprimentos"].filter(func(s): return not caixas.has(s) and not defesas.has(s))
 		if not livres.is_empty():
 			caixas[livres.pick_random()] = DURACAO_CAIXA
 
@@ -173,6 +206,8 @@ func criar_vampiro(fileira):
 	var y = origem.y + fileira * CELL_SIZE + meio
 	v.position = Vector2(x, y)
 	v.fileira = fileira
+	# fica mais rapido a cada onda
+	v.speed = VELOCIDADE_BASE + min(onda, ONDAS.size() - 1) * AUMENTO_POR_ONDA
 	v.chegou_na_casa.connect(_on_vampiro_chegou)
 	add_child(v)
 
@@ -264,5 +299,6 @@ func _draw():
 
 	var txt = "Suprimentos: %d   Defesa: %s (1, 2 e V)" % [suprimentos, selecionada]
 	draw_string(f, Vector2(origem.x, origem.y - 20), txt, 0, -1, 22)
-	var info = "Noite: %d / %d s   Semente: %d" % [int(tempo_noite), int(DURACAO_NOITE), layout["semente"]]
+	var n = min(onda + 1, ONDAS.size())
+	var info = "Onda: %d / %d   Noite: %d / %d s   Semente: %d" % [n, ONDAS.size(), int(tempo_noite), int(DURACAO_NOITE), layout["semente"]]
 	draw_string(f, Vector2(origem.x, origem.y + h + 40), info, 0, -1, 22)
