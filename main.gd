@@ -4,21 +4,24 @@ const CELL_SIZE = 64
 const COLUMNS = 9
 const ROWS = 5
 
+const VAMPIRO_CENA = preload("res://vampiro.tscn")
+
 var origem: Vector2
 var hover = Vector2i(-1, -1)
 
 
 func _ready():
-	# centraliza a grade na tela
 	var tela = get_viewport_rect().size
 	origem = (tela - Vector2(COLUMNS, ROWS) * CELL_SIZE) / 2
+
+	# teste na 2ª fileira (tem que ser depois da origem)
+	criar_vampiro(1)
 
 
 func _process(_delta):
 	var m = get_local_mouse_position() - origem
 	var c = Vector2i(floori(m.x / CELL_SIZE), floori(m.y / CELL_SIZE))
 
-	# mouse fora da grade
 	if c.x < 0 or c.x >= COLUMNS or c.y < 0 or c.y >= ROWS:
 		c = Vector2i(-1, -1)
 
@@ -27,25 +30,31 @@ func _process(_delta):
 		queue_redraw()
 
 
+func criar_vampiro(fileira):
+	var v = VAMPIRO_CENA.instantiate()
+	var meio = CELL_SIZE / 2.0
+	var x = origem.x + (COLUMNS - 1) * CELL_SIZE + meio
+	var y = origem.y + fileira * CELL_SIZE + meio
+	v.position = Vector2(x, y)
+	add_child(v)
+
+
 func _draw():
 	var w = COLUMNS * CELL_SIZE
 	var h = ROWS * CELL_SIZE
-		# placeholder: casa e rua
-	var marrom = Color(0.25, 0.18, 0.1)
-	var asfalto = Color(0.15, 0.15, 0.18)
-	draw_rect(Rect2(0, origem.y, origem.x, h), marrom)
-	draw_rect(Rect2(origem.x + w, origem.y, origem.x, h), asfalto)
-
-	# textos 
-	var f = ThemeDB.fallback_font
-	var meio_y = origem.y + h / 2
-	draw_string(f, Vector2(origem.x / 2 - 35, meio_y), "CASA", 0, -1, 28)
-	draw_string(f, Vector2(origem.x + w + origem.x / 2 - 25, meio_y), "RUA", 0, -1, 28)
 	var cinza = Color(0.4, 0.4, 0.4)
 
-	draw_rect(Rect2(origem, Vector2(w, h)), Color(0.1, 0.12, 0.1))
+	# placeholder: casa e rua
+	draw_rect(Rect2(0, origem.y, origem.x, h), Color(0.25, 0.18, 0.1))
+	draw_rect(Rect2(origem.x + w, origem.y, origem.x, h), Color(0.15, 0.15, 0.18))
 
-	# linhas verticais e horizontais
+	var f = ThemeDB.fallback_font
+	var meio_y = origem.y + h / 2.0
+	draw_string(f, Vector2(origem.x / 2 - 35, meio_y), "CASA", 0, -1, 28)
+	draw_string(f, Vector2(origem.x + w + origem.x / 2 - 25, meio_y), "RUA", 0, -1, 28)
+
+	# grade
+	draw_rect(Rect2(origem, Vector2(w, h)), Color(0.1, 0.12, 0.1))
 	for x in COLUMNS + 1:
 		var px = origem.x + x * CELL_SIZE
 		draw_line(Vector2(px, origem.y), Vector2(px, origem.y + h), cinza)

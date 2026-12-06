@@ -1,69 +1,10 @@
 [gd_scene format=3 uid="uid://pq28qfu82364"]
 
 [ext_resource type="Script" uid="uid://bjmnve27wcswh" path="res://main.gd" id="1_ig7tw"]
-[ext_resource type="Texture2D" uid="uid://b60wfn2dg3ka" path="res://assets/vampire/Vampires1/Walk/Vampires1_Walk_full.png" id="2_0xm2m"]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_h2yge"]
-atlas = ExtResource("2_0xm2m")
-region = Rect2(0, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_1bvp3"]
-atlas = ExtResource("2_0xm2m")
-region = Rect2(64, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_lquwl"]
-atlas = ExtResource("2_0xm2m")
-region = Rect2(128, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_7mycd"]
-atlas = ExtResource("2_0xm2m")
-region = Rect2(192, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_272bh"]
-atlas = ExtResource("2_0xm2m")
-region = Rect2(256, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_5vw27"]
-atlas = ExtResource("2_0xm2m")
-region = Rect2(320, 0, 64, 64)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_yf5fn"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_h2yge")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_1bvp3")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_lquwl")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_7mycd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_272bh")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_5vw27")
-}],
-"loop": 1,
-"name": &"walk",
-"speed": 5.0
-}]
 
 [node name="Main" type="Node2D" unique_id=1809458078]
 position = Vector2(-2, 4)
 script = ExtResource("1_ig7tw")
-
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1829563546]
-position = Vector2(832, 260)
-scale = Vector2(1.453125, 1.296875)
-sprite_frames = SubResource("SpriteFrames_yf5fn")
-animation = &"walk"
-autoplay = "walk"
-frame_progress = 0.11888917
 
 [node name="Alhotest" type="ColorRect" parent="." unique_id=1650670821]
 custom_minimum_size = Vector2(56, 56)
