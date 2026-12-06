@@ -302,3 +302,5 @@ func _draw():
 	var n = min(onda + 1, ONDAS.size())
 	var info = "Onda: %d / %d   Noite: %d / %d s   Semente: %d" % [n, ONDAS.size(), int(tempo_noite), int(DURACAO_NOITE), layout["semente"]]
 	draw_string(f, Vector2(origem.x, origem.y + h + 40), info, 0, -1, 22)
+
+#coment
