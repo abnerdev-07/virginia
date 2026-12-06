@@ -6,7 +6,7 @@ const ROWS = 5
 
 const VAMPIRO_CENA = preload("res://vampiro.tscn")
 
-# custo, dano e cor provisoria
+# custo, dano e cor provisórios
 const DEFESAS = {
 	"alho": {"custo": 50, "dano": 20.0, "cor": Color(0, 0.6, 0.2)},
 	"cruz": {"custo": 75, "dano": 10.0, "cor": Color(0.9, 0.9, 0.9)}
@@ -15,6 +15,10 @@ const DEFESAS = {
 const VIDA_DEFESA = 100.0
 const DANO_VAMPIRO = 15.0
 
+const VIDA_CASA_MAX = 100
+const DANO_CASA = 20
+const DURACAO_NOITE = 90.0
+
 var origem: Vector2
 var hover = Vector2i(-1, -1)
 
@@ -22,12 +26,20 @@ var suprimentos = 150
 var selecionada = "alho"
 var defesas = {}
 
+var vida_casa = VIDA_CASA_MAX
+var tempo_noite = 0.0
+var acabou = false
+
+var tela_fim: CanvasLayer
+var msg_fim: Label
+
 
 func _ready():
 	var tela = get_viewport_rect().size
 	origem = (tela - Vector2(COLUMNS, ROWS) * CELL_SIZE) / 2
+	montar_tela_fim()
 
-	# teste
+	# teste na 2ª fileira (tem que ser depois da origem)
 	criar_vampiro(1)
 
 
@@ -36,27 +48,33 @@ func _process(delta):
 	var c = Vector2i(floori(m.x / CELL_SIZE), floori(m.y / CELL_SIZE))
 	if c.x < 0 or c.x >= COLUMNS or c.y < 0 or c.y >= ROWS:
 		c = Vector2i(-1, -1)
+	hover = c
 
-	if c != hover:
-		hover = c
-		queue_redraw()
+	if acabou:
+		return
+
+	tempo_noite += delta
+	queue_redraw()
+	if tempo_noite >= DURACAO_NOITE:
+		terminar(true)
+		return
 
 	combate(delta)
 
 
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_1:
+		if event.keycode == KEY_R:
+			get_tree().reload_current_scene()
+		elif event.keycode == KEY_1:
 			selecionada = "alho"
-			queue_redraw()
 		elif event.keycode == KEY_2:
 			selecionada = "cruz"
-			queue_redraw()
-		elif event.keycode == KEY_V:
-			# teste com vampiro em outra fileira
+		elif event.keycode == KEY_V and not acabou:
+			# teste em fileira aleatória
 			criar_vampiro(randi_range(0, ROWS - 1))
 
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.pressed and not acabou:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			colocar_defesa(hover)
 
@@ -69,20 +87,18 @@ func colocar_defesa(celula):
 		return
 	suprimentos -= custo
 
-	# por enquanto é só um quadrado
+	# placeholder: quadrado antes do sprite
 	var d = ColorRect.new()
 	d.size = Vector2(CELL_SIZE - 8, CELL_SIZE - 8)
 	d.color = DEFESAS[selecionada]["cor"]
 	d.position = origem + Vector2(celula) * CELL_SIZE + Vector2(4, 4)
 	add_child(d)
 	defesas[celula] = {"no": d, "tipo": selecionada, "vida": VIDA_DEFESA}
-	queue_redraw()
 
 
 func combate(delta):
 	var vampiros = get_tree().get_nodes_in_group("vampiros")
 
-	# vampiro bate na defesa quando encontra uma
 	for v in vampiros:
 		var col = floori((v.position.x - origem.x) / CELL_SIZE)
 		var cel = Vector2i(col, v.fileira)
@@ -90,7 +106,6 @@ func combate(delta):
 		if v.bloqueado:
 			defesas[cel]["vida"] -= DANO_VAMPIRO * delta
 
-	# defesa ataca o primeiro vampiro da frente
 	for cel in defesas:
 		var inicio = origem.x + cel.x * CELL_SIZE
 		var alvo = null
@@ -99,10 +114,9 @@ func combate(delta):
 				continue
 			if alvo == null or v.position.x < alvo.position.x:
 				alvo = v
-		if alvo != null:
+		if alvo:
 			alvo.levar_dano(DEFESAS[defesas[cel]["tipo"]]["dano"] * delta)
 
-	# remove defesa destruida
 	for cel in defesas.keys():
 		if defesas[cel]["vida"] <= 0:
 			defesas[cel]["no"].queue_free()
@@ -116,7 +130,49 @@ func criar_vampiro(fileira):
 	var y = origem.y + fileira * CELL_SIZE + meio
 	v.position = Vector2(x, y)
 	v.fileira = fileira
+	v.chegou_na_casa.connect(_on_vampiro_chegou)
 	add_child(v)
+
+
+func _on_vampiro_chegou():
+	if acabou:
+		return
+	vida_casa -= DANO_CASA
+	if vida_casa <= 0:
+		terminar(false)
+
+
+# fica num CanvasLayer pra aparecer por cima de tudo
+func montar_tela_fim():
+	tela_fim = CanvasLayer.new()
+	var fundo = ColorRect.new()
+	fundo.color = Color(0, 0, 0, 0.7)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tela_fim.add_child(fundo)
+
+	msg_fim = Label.new()
+	msg_fim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	msg_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg_fim.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	msg_fim.add_theme_font_size_override("font_size", 36)
+	tela_fim.add_child(msg_fim)
+
+	tela_fim.visible = false
+	add_child(tela_fim)
+
+
+func terminar(venceu):
+	acabou = true
+	for v in get_tree().get_nodes_in_group("vampiros"):
+		v.set_process(false)
+
+	if venceu:
+		msg_fim.text = "VOCÊ SOBREVIVEU AO AMANHECER"
+	else:
+		msg_fim.text = "A CASA CAIU"
+	msg_fim.text += "\n\nAperte R para recomeçar"
+	tela_fim.visible = true
+	queue_redraw()
 
 
 func _draw():
@@ -132,6 +188,7 @@ func _draw():
 	var meio_y = origem.y + h / 2.0
 	draw_string(f, Vector2(origem.x / 2 - 35, meio_y), "CASA", 0, -1, 28)
 	draw_string(f, Vector2(origem.x + w + origem.x / 2 - 25, meio_y), "RUA", 0, -1, 28)
+	draw_string(f, Vector2(origem.x / 2 - 45, meio_y + 34), "Vida: %d" % max(vida_casa, 0), 0, -1, 22)
 
 	draw_rect(Rect2(origem, Vector2(w, h)), Color(0.1, 0.12, 0.1))
 	for x in COLUMNS + 1:
@@ -141,9 +198,11 @@ func _draw():
 		var py = origem.y + y * CELL_SIZE
 		draw_line(Vector2(origem.x, py), Vector2(origem.x + w, py), cinza)
 
-	if hover.x != -1:
+	if hover.x != -1 and not acabou:
 		var p = origem + Vector2(hover) * CELL_SIZE
 		draw_rect(Rect2(p, Vector2(CELL_SIZE, CELL_SIZE)), Color(1, 1, 0, 0.35))
 
 	var txt = "Suprimentos: %d   Defesa: %s (1, 2 e V)" % [suprimentos, selecionada]
 	draw_string(f, Vector2(origem.x, origem.y - 20), txt, 0, -1, 22)
+	var noite = "Noite: %d / %d s" % [int(tempo_noite), int(DURACAO_NOITE)]
+	draw_string(f, Vector2(origem.x, origem.y + h + 40), noite, 0, -1, 22)

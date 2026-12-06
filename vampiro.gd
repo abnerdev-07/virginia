@@ -1,12 +1,13 @@
 extends AnimatedSprite2D
 
+signal chegou_na_casa
+
 @export var speed = 30.0
 
 const LIMITE_X = 288.0
 
 var fileira = 0
 var vida = 100.0
-var parado = false
 var bloqueado = false
 
 
@@ -16,14 +17,14 @@ func _ready():
 
 
 func _process(delta):
-	if parado or bloqueado:
+	if bloqueado:
 		return
-
 	global_position.x -= speed * delta
 
+	# entrou na casa: avisa o jogo e some
 	if global_position.x <= LIMITE_X:
-		parado = true
-		# TODO: tirar vida da casa (issue #17)
+		chegou_na_casa.emit()
+		queue_free()
 
 
 func levar_dano(dano):
