@@ -30,6 +30,17 @@ func _process(_delta):
 func _draw():
 	var w = COLUMNS * CELL_SIZE
 	var h = ROWS * CELL_SIZE
+		# placeholder: casa e rua
+	var marrom = Color(0.25, 0.18, 0.1)
+	var asfalto = Color(0.15, 0.15, 0.18)
+	draw_rect(Rect2(0, origem.y, origem.x, h), marrom)
+	draw_rect(Rect2(origem.x + w, origem.y, origem.x, h), asfalto)
+
+	# textos 
+	var f = ThemeDB.fallback_font
+	var meio_y = origem.y + h / 2
+	draw_string(f, Vector2(origem.x / 2 - 35, meio_y), "CASA", 0, -1, 28)
+	draw_string(f, Vector2(origem.x + w + origem.x / 2 - 25, meio_y), "RUA", 0, -1, 28)
 	var cinza = Color(0.4, 0.4, 0.4)
 
 	draw_rect(Rect2(origem, Vector2(w, h)), Color(0.1, 0.12, 0.1))
