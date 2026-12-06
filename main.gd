@@ -5,6 +5,7 @@ const COLUMNS = 9
 const ROWS = 5
 
 const VAMPIRO_CENA = preload("res://vampiro.tscn")
+const Gerador = preload("res://gerador.gd")
 
 # custo, dano e cor provisórios
 const DEFESAS = {
@@ -19,6 +20,9 @@ const VIDA_CASA_MAX = 100
 const DANO_CASA = 20
 const DURACAO_NOITE = 90.0
 
+# 0 gera mapa aleatório, outro valor repete o mapa
+const SEMENTE_FIXA = 0
+
 var origem: Vector2
 var hover = Vector2i(-1, -1)
 
@@ -29,6 +33,7 @@ var defesas = {}
 var vida_casa = VIDA_CASA_MAX
 var tempo_noite = 0.0
 var acabou = false
+var layout = {}
 
 var tela_fim: CanvasLayer
 var msg_fim: Label
@@ -39,8 +44,14 @@ func _ready():
 	origem = (tela - Vector2(COLUMNS, ROWS) * CELL_SIZE) / 2
 	montar_tela_fim()
 
-	# teste na 2ª fileira (tem que ser depois da origem)
-	criar_vampiro(1)
+	var semente = SEMENTE_FIXA
+	if semente == 0:
+		semente = randi()
+	layout = Gerador.gerar(semente, COLUMNS, ROWS)
+
+	# primeiro vampiro pra testar
+	if not layout["fileiras"].is_empty():
+		criar_vampiro(layout["fileiras"][0])
 
 
 func _process(delta):
@@ -70,35 +81,37 @@ func _unhandled_input(event):
 			selecionada = "alho"
 		elif event.keycode == KEY_2:
 			selecionada = "cruz"
-		elif event.keycode == KEY_V and not acabou:
-			# teste em fileira aleatória
-			criar_vampiro(randi_range(0, ROWS - 1))
+		elif event.keycode == KEY_V and not acabou and not layout["fileiras"].is_empty():
+			criar_vampiro(layout["fileiras"].pick_random())
 
 	if event is InputEventMouseButton and event.pressed and not acabou:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			colocar_defesa(hover)
 
 
-func colocar_defesa(celula):
-	if celula.x == -1 or defesas.has(celula):
+func colocar_defesa(cel):
+	if cel.x == -1 or defesas.has(cel):
+		return
+	if not layout["fileiras"].has(cel.y) or layout["obstaculos"].has(cel):
 		return
 	var custo = DEFESAS[selecionada]["custo"]
 	if suprimentos < custo:
 		return
 	suprimentos -= custo
 
-	# placeholder: quadrado antes do sprite
+	# por enquanto a defesa é só um quadrado
 	var d = ColorRect.new()
 	d.size = Vector2(CELL_SIZE - 8, CELL_SIZE - 8)
 	d.color = DEFESAS[selecionada]["cor"]
-	d.position = origem + Vector2(celula) * CELL_SIZE + Vector2(4, 4)
+	d.position = origem + Vector2(cel) * CELL_SIZE + Vector2(4, 4)
 	add_child(d)
-	defesas[celula] = {"no": d, "tipo": selecionada, "vida": VIDA_DEFESA}
+	defesas[cel] = {"no": d, "tipo": selecionada, "vida": VIDA_DEFESA}
 
 
 func combate(delta):
 	var vampiros = get_tree().get_nodes_in_group("vampiros")
 
+	# vampiro parado em cima de defesa ataca ela
 	for v in vampiros:
 		var col = floori((v.position.x - origem.x) / CELL_SIZE)
 		var cel = Vector2i(col, v.fileira)
@@ -106,11 +119,13 @@ func combate(delta):
 		if v.bloqueado:
 			defesas[cel]["vida"] -= DANO_VAMPIRO * delta
 
+	# defesa ataca o vampiro mais perto na frente dela
+	# (pula os que já morreram nesse frame)
 	for cel in defesas:
 		var inicio = origem.x + cel.x * CELL_SIZE
 		var alvo = null
 		for v in vampiros:
-			if v.fileira != cel.y or v.position.x < inicio:
+			if v.is_queued_for_deletion() or v.fileira != cel.y or v.position.x < inicio:
 				continue
 			if alvo == null or v.position.x < alvo.position.x:
 				alvo = v
@@ -142,7 +157,7 @@ func _on_vampiro_chegou():
 		terminar(false)
 
 
-# fica num CanvasLayer pra aparecer por cima de tudo
+# tela que aparece por cima do jogo
 func montar_tela_fim():
 	tela_fim = CanvasLayer.new()
 	var fundo = ColorRect.new()
@@ -180,7 +195,7 @@ func _draw():
 	var h = ROWS * CELL_SIZE
 	var cinza = Color(0.4, 0.4, 0.4)
 
-	# casa e rua provisórias
+	# casa e rua
 	draw_rect(Rect2(0, origem.y, origem.x, h), Color(0.25, 0.18, 0.1))
 	draw_rect(Rect2(origem.x + w, origem.y, origem.x, h), Color(0.15, 0.15, 0.18))
 
@@ -198,11 +213,22 @@ func _draw():
 		var py = origem.y + y * CELL_SIZE
 		draw_line(Vector2(origem.x, py), Vector2(origem.x + w, py), cinza)
 
+	# fileiras fechadas, obstáculos e suprimentos
+	for r in ROWS:
+		if not layout["fileiras"].has(r):
+			draw_rect(Rect2(origem.x, origem.y + r * CELL_SIZE, w, CELL_SIZE), Color(0, 0, 0, 0.6))
+	for o in layout["obstaculos"]:
+		var p = origem + Vector2(o) * CELL_SIZE
+		draw_rect(Rect2(p + Vector2(8, 8), Vector2(48, 48)), Color(0.38, 0.32, 0.26))
+	for s in layout["suprimentos"]:
+		var p = origem + Vector2(s) * CELL_SIZE
+		draw_circle(p + Vector2(32, 32), 8, Color(1, 0.85, 0.2, 0.7))
+
 	if hover.x != -1 and not acabou:
 		var p = origem + Vector2(hover) * CELL_SIZE
 		draw_rect(Rect2(p, Vector2(CELL_SIZE, CELL_SIZE)), Color(1, 1, 0, 0.35))
 
 	var txt = "Suprimentos: %d   Defesa: %s (1, 2 e V)" % [suprimentos, selecionada]
 	draw_string(f, Vector2(origem.x, origem.y - 20), txt, 0, -1, 22)
-	var noite = "Noite: %d / %d s" % [int(tempo_noite), int(DURACAO_NOITE)]
-	draw_string(f, Vector2(origem.x, origem.y + h + 40), noite, 0, -1, 22)
+	var info = "Noite: %d / %d s   Semente: %d" % [int(tempo_noite), int(DURACAO_NOITE), layout["semente"]]
+	draw_string(f, Vector2(origem.x, origem.y + h + 40), info, 0, -1, 22)
