@@ -153,7 +153,7 @@
         </div>
       </div>
     </div>
-    <p class="suave" style="margin-top:14px;">Roda no navegador, melhor no computador. O jogo só carrega quando você clica. Se não abrir aqui, <a href="jogo/index.html" target="_blank" rel="noopener">abra em outra aba</a>.</p>
+    <p class="suave" style="margin-top:14px;">Roda no navegador, melhor no computador. O jogo só carrega quando você clica. Se não abrir aqui, <a href="play/index.html" target="_blank" rel="noopener">abra em outra aba</a>.</p>
   </section>
 
   <section id="historia">
@@ -267,7 +267,7 @@
   document.getElementById('btn-jogar').addEventListener('click', function () {
     var area = document.getElementById('area-jogo');
     var f = document.createElement('iframe');
-    f.src = 'jogo/index.html'; f.title = 'Virgínia'; f.allow = 'autoplay; fullscreen';
+    f.src = 'play/index.html'; f.title = 'Virgínia'; f.allow = 'autoplay; fullscreen';
     f.setAttribute('allowfullscreen', '');
     area.replaceChild(f, document.getElementById('capa'));
   });
