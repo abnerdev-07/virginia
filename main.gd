@@ -6,10 +6,11 @@ const ROWS = 5
 
 const VAMPIRO_CENA = preload("res://vampiro.tscn")
 
-# custo, dano e cor provisórios
+# alho pega a fileira toda, cruz deixa lento, estaca bate forte em um
 const DEFESAS = {
-	"alho": {"custo": 50, "dano": 20.0, "cor": Color(0, 0.6, 0.2)},
-	"cruz": {"custo": 75, "dano": 10.0, "cor": Color(0.9, 0.9, 0.9)}
+	"alho": {"custo": 50, "dano": 12.0, "efeito": "area", "cor": Color(0, 0.6, 0.2)},
+	"cruz": {"custo": 75, "dano": 8.0, "efeito": "lentidao", "cor": Color(0.9, 0.9, 0.9)},
+	"estaca": {"custo": 100, "dano": 45.0, "efeito": "alvo", "cor": Color(0.55, 0.35, 0.15)}
 }
 
 const VIDA_DEFESA = 100.0
@@ -104,6 +105,8 @@ func _unhandled_input(event):
 			selecionada = "alho"
 		elif event.keycode == KEY_2:
 			selecionada = "cruz"
+		elif event.keycode == KEY_3:
+			selecionada = "estaca"
 		elif event.keycode == KEY_V and not acabou:
 			criar_vampiro(layout["fileiras"].pick_random())
 
@@ -148,17 +151,30 @@ func combate(delta):
 		if v.bloqueado:
 			defesas[cel]["vida"] -= DANO_VAMPIRO * delta
 
-	# defesa ataca o vampiro mais perto na frente dela
 	for cel in defesas:
+		var dados = DEFESAS[defesas[cel]["tipo"]]
 		var inicio = origem.x + cel.x * CELL_SIZE
-		var alvo = null
+		var na_frente = []
 		for v in vampiros:
-			if v.fileira != cel.y or v.position.x < inicio:
-				continue
-			if alvo == null or v.position.x < alvo.position.x:
+			if v.fileira == cel.y and v.position.x >= inicio:
+				na_frente.append(v)
+		if na_frente.is_empty():
+			continue
+
+		# alho pega todos da fileira
+		if dados["efeito"] == "area":
+			for v in na_frente:
+				v.levar_dano(dados["dano"] * delta)
+			continue
+
+		# cruz e estaca so no mais perto
+		var alvo = na_frente[0]
+		for v in na_frente:
+			if v.position.x < alvo.position.x:
 				alvo = v
-		if alvo:
-			alvo.levar_dano(DEFESAS[defesas[cel]["tipo"]]["dano"] * delta)
+		alvo.levar_dano(dados["dano"] * delta)
+		if dados["efeito"] == "lentidao":
+			alvo.aplicar_lentidao(0.4)
 
 	for cel in defesas.keys():
 		if defesas[cel]["vida"] <= 0:
@@ -307,7 +323,7 @@ func _draw():
 		var p = origem + Vector2(hover) * CELL_SIZE
 		draw_rect(Rect2(p, Vector2(CELL_SIZE, CELL_SIZE)), Color(1, 1, 0, 0.35))
 
-	var txt = "Suprimentos: %d   Defesa: %s (1, 2 e V)" % [suprimentos, selecionada]
+	var txt = "Suprimentos: %d   Defesa: %s (1, 2, 3 e V)" % [suprimentos, selecionada]
 	draw_string(f, Vector2(origem.x, origem.y - 20), txt, 0, -1, 22)
 	var n = min(onda + 1, ONDAS.size())
 	var info = "Onda: %d / %d   Noite: %d / %d s   Semente: %d" % [n, ONDAS.size(), int(tempo_noite), int(DURACAO_NOITE), layout["semente"]]
