@@ -2,14 +2,17 @@ class_name Gerador
 extends RefCounted
 
 # monta o mapa da noite a partir da semente
-static func gerar(semente, colunas, linhas):
+static func gerar(semente, colunas, linhas, qtd_fileiras = -1):
 	var rng = RandomNumberGenerator.new()
 	rng.seed = semente
 
-	# fileiras abertas (pelo menos 3)
+	# fileiras abertas (se a noite nao disser quantas, sorteia de 3 ate todas)
+	var quantas = qtd_fileiras
+	if quantas <= 0:
+		quantas = rng.randi_range(3, linhas)
 	var idx = range(linhas)
 	embaralhar(idx, rng)
-	var fileiras = idx.slice(0, rng.randi_range(3, linhas))
+	var fileiras = idx.slice(0, quantas)
 	fileiras.sort()
 
 	# 0 a 2 obstaculos por fileira, longe da casa e da rua
