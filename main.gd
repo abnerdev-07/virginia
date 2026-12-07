@@ -26,6 +26,8 @@ const SEMENTE_FIXA = 0
 const INTERVALO_CAIXA = 5.0
 const DURACAO_CAIXA = 8.0
 const VALOR_CAIXA = 25
+const QUEDA_CAIXA = 1.5
+const ALTURA_QUEDA = 320.0
 
 # ondas: quantos vampiros e o intervalo entre eles
 const ONDAS = [
@@ -102,15 +104,16 @@ func _unhandled_input(event):
 			selecionada = "alho"
 		elif event.keycode == KEY_2:
 			selecionada = "cruz"
-		elif event.keycode == KEY_V and not acabou and not layout["fileiras"].is_empty():
+		elif event.keycode == KEY_V and not acabou:
 			criar_vampiro(layout["fileiras"].pick_random())
 
 	if event is InputEventMouseButton and event.pressed and not acabou:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			# caixa tem prioridade sobre colocar defesa
+			# caixa tem prioridade, mas só depois de pousar
 			if caixas.has(hover):
-				caixas.erase(hover)
-				suprimentos += VALOR_CAIXA
+				if caixas[hover]["idade"] >= QUEDA_CAIXA:
+					caixas.erase(hover)
+					suprimentos += VALOR_CAIXA
 			else:
 				colocar_defesa(hover)
 
@@ -146,12 +149,11 @@ func combate(delta):
 			defesas[cel]["vida"] -= DANO_VAMPIRO * delta
 
 	# defesa ataca o vampiro mais perto na frente dela
-	# (pula os que já morreram nesse frame)
 	for cel in defesas:
 		var inicio = origem.x + cel.x * CELL_SIZE
 		var alvo = null
 		for v in vampiros:
-			if v.is_queued_for_deletion() or v.fileira != cel.y or v.position.x < inicio:
+			if v.fileira != cel.y or v.position.x < inicio:
 				continue
 			if alvo == null or v.position.x < alvo.position.x:
 				alvo = v
@@ -185,17 +187,21 @@ func atualizar_ondas(delta):
 
 
 func atualizar_caixas(delta):
-	# nova caixa num ponto livre (sem caixa e sem defesa)
 	prox_caixa -= delta
 	if prox_caixa <= 0:
 		prox_caixa = INTERVALO_CAIXA
-		var livres = layout["suprimentos"].filter(func(s): return not caixas.has(s) and not defesas.has(s))
-		if not livres.is_empty():
-			caixas[livres.pick_random()] = DURACAO_CAIXA
+		# so onde nao tem caixa nem defesa
+		var livres = []
+		for s in layout["suprimentos"]:
+			if not caixas.has(s) and not defesas.has(s):
+				livres.append(s)
+		if livres.size() > 0:
+			caixas[livres.pick_random()] = {"tempo": DURACAO_CAIXA, "idade": 0.0}
 
 	for cel in caixas.keys():
-		caixas[cel] -= delta
-		if caixas[cel] <= 0:
+		caixas[cel]["tempo"] -= delta
+		caixas[cel]["idade"] += delta
+		if caixas[cel]["tempo"] <= 0:
 			caixas.erase(cel)
 
 
@@ -287,9 +293,13 @@ func _draw():
 		var p = origem + Vector2(s) * CELL_SIZE
 		draw_circle(p + Vector2(32, 32), 8, Color(1, 0.85, 0.2, 0.7))
 
-	# caixas pra coletar (fundo e borda)
+	# caixas (piscam quando tao pra sumir)
 	for cel in caixas:
-		var r = Rect2(origem + Vector2(cel) * CELL_SIZE + Vector2(12, 12), Vector2(40, 40))
+		var cx = caixas[cel]
+		if cx["tempo"] < 2.0 and int(cx["tempo"] * 6) % 2 == 0:
+			continue
+		var altura = max(1.0 - cx["idade"] / QUEDA_CAIXA, 0.0) * ALTURA_QUEDA
+		var r = Rect2(origem + Vector2(cel) * CELL_SIZE + Vector2(12, 12 - altura), Vector2(40, 40))
 		draw_rect(r, Color(0.9, 0.7, 0.2))
 		draw_rect(r, Color(0.4, 0.25, 0.05), false, 3.0)
 
@@ -302,5 +312,3 @@ func _draw():
 	var n = min(onda + 1, ONDAS.size())
 	var info = "Onda: %d / %d   Noite: %d / %d s   Semente: %d" % [n, ONDAS.size(), int(tempo_noite), int(DURACAO_NOITE), layout["semente"]]
 	draw_string(f, Vector2(origem.x, origem.y + h + 40), info, 0, -1, 22)
-
-#coment
