@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virgínia | Eu Sou a Lenda</title>
+<meta name="description" content="Virgínia, um jogo de defesa de torres feito em Godot, inspirado em Eu Sou a Lenda.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --chao: #101a14;
+    --painel: #0a100c;
+    --linha: #2c4032;
+    --texto: #e8ebe4;
+    --suave: #9fb0a3;
+    --amarelo: #e3bf3d;
+    --verde: #7fc241;
+    --sangue: #c4343a;
+    --pixel: "Press Start 2P", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--texto);
+    font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.7;
+    background-color: var(--chao);
+    background-image: conic-gradient(rgba(255,255,255,0.025) 25%, transparent 0 50%, rgba(255,255,255,0.025) 0 75%, transparent 0);
+    background-size: 64px 64px;
+  }
+  img, .anim { image-rendering: pixelated; }
+  a { color: var(--amarelo); }
+  a:hover { color: #fff; }
+
+  /* topo */
+  .barra { position: sticky; top: 0; z-index: 20; background: var(--painel); border-bottom: 4px solid var(--linha); }
+  .barra nav { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .barra .marca { font-family: var(--pixel); font-size: 0.8rem; color: var(--amarelo); text-decoration: none; margin-right: auto; }
+  .barra a.l { font-size: 0.85rem; color: var(--suave); text-decoration: none; }
+  .barra a.l:hover { color: #fff; }
+
+  /* hero com a arte do jogo */
+  .hero { position: relative; border-bottom: 4px solid var(--linha); background: #000; }
+  .hero img.fundo { display: block; width: 100%; max-height: 70vh; object-fit: cover; object-position: center; }
+  .hero .veu { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.78)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  .hero h1 { font-family: var(--pixel); font-size: clamp(1.7rem, 7vw, 4rem); margin: 0 0 16px; text-shadow: 4px 4px 0 #000; }
+  .hero h1 em { color: var(--sangue); font-style: normal; }
+  .hero p { margin: 0 0 26px; font-size: clamp(0.95rem, 2.2vw, 1.2rem); max-width: 560px; text-shadow: 2px 2px 0 #000; }
+
+  .btn { display: inline-block; font-family: var(--pixel); font-size: 0.8rem; color: #111; background: var(--amarelo); padding: 14px 20px; border: 4px solid #000; box-shadow: 4px 4px 0 #000; text-decoration: none; cursor: pointer; }
+  .btn:hover { background: #fff; color: #111; }
+  .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #000; }
+  .btn.escuro { background: var(--painel); color: var(--texto); border-color: var(--linha); box-shadow: 4px 4px 0 #000; margin-left: 8px; }
+  .btn.escuro:hover { background: #1c2b21; color: #fff; }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 0 20px 70px; }
+  section { padding: 54px 0 4px; }
+  h2 { font-family: var(--pixel); font-size: clamp(1rem, 3vw, 1.35rem); line-height: 1.5; margin: 0 0 22px; color: var(--amarelo); }
+  h3 { margin: 0 0 6px; font-size: 1.1rem; }
+  p { margin: 0 0 14px; }
+  .suave { color: var(--suave); }
+  .moldura { background: var(--painel); border: 4px solid var(--linha); box-shadow: 6px 6px 0 #000; }
+
+  /* jogo */
+  .jogo .prop { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+  .jogo iframe, .jogo .capa { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .capa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px; background: url("img/fundo.png") center / cover; image-rendering: pixelated; }
+  .capa::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,0.6); }
+  .capa > * { position: relative; }
+
+  /* cartões iguais aos do jogo */
+  .barra-jogo { display: flex; flex-wrap: wrap; gap: 10px; }
+  .carta { width: 118px; background: rgba(0,0,0,0.65); border: 2px solid #777; padding: 8px 6px 8px; text-align: center; position: relative; }
+  .carta.sel { border: 3px solid var(--amarelo); background: rgba(227,191,61,0.18); }
+  .carta .n { position: absolute; left: 6px; top: 3px; font-size: 0.75rem; color: var(--suave); }
+  .carta img { width: 64px; height: 64px; display: block; margin: 6px auto 4px; }
+  .carta b { display: block; font-size: 0.95rem; }
+  .carta small { display: block; color: var(--suave); line-height: 1.3; margin-top: 4px; font-size: 0.78rem; }
+
+  .col2 { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+  .personagem { display: flex; gap: 20px; align-items: center; padding: 18px; }
+  .personagem .palco { flex: 0 0 auto; min-width: 120px; display: flex; justify-content: center; }
+
+  /* noites */
+  .noites { display: grid; gap: 14px; }
+  .noite { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 14px 18px; align-items: center; }
+  .noite .nome { font-family: var(--pixel); font-size: 0.7rem; line-height: 1.6; }
+  .noite .nome span { color: var(--sangue); display: block; }
+  .noite .fil { display: flex; gap: 4px; margin-top: 8px; }
+  .noite .fil i { width: 18px; height: 10px; background: #26382d; border: 1px solid #000; }
+  .noite .fil i.on { background: var(--verde); }
+  @media (max-width: 560px) { .noite { grid-template-columns: 1fr; } }
+
+  /* mapa procedural */
+  .mapa-area { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; padding: 20px; }
+  #mapa { display: grid; grid-template-columns: repeat(9, 38px); grid-template-rows: repeat(5, 38px); gap: 0; border: 4px solid #000; background: #0b130e; }
+  #mapa div { position: relative; border: 1px solid rgba(255,255,255,0.05); }
+  #mapa div.ativa { background: rgba(127,194,65,0.16); }
+  #mapa div.obs::after { content: ""; position: absolute; inset: 5px; background: #61523f; }
+  #mapa div.sup::after { content: ""; position: absolute; inset: 14px; background: var(--amarelo); border-radius: 50%; }
+  .legenda { font-size: 0.9rem; color: var(--suave); }
+  .legenda i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+
+  /* capturas */
+  .capturas { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .capturas img { width: 100%; display: block; }
+
+  /* créditos */
+  .rolar { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 2px solid var(--linha); vertical-align: top; }
+  th { color: var(--amarelo); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  kbd { background: #1d2b22; border: 2px solid var(--linha); padding: 0 7px; font-family: inherit; font-size: 0.9em; }
+
+  footer { border-top: 4px solid var(--linha); background: var(--painel); text-align: center; padding: 26px 20px; color: var(--suave); font-size: 0.88rem; }
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <nav>
+    <a class="marca" href="#topo">VIRGÍNIA</a>
+    <a class="l" href="#jogar">Jogar</a>
+    <a class="l" href="#historia">História</a>
+    <a class="l" href="#como">Como jogar</a>
+    <a class="l" href="#noites">Noites</a>
+    <a class="l" href="#mapa-proc">Mapa</a>
+    <a class="l" href="#bastidores">Bastidores</a>
+    <a class="l" href="#creditos">Créditos</a>
+  </nav>
+</header>
+
+<div class="hero" id="topo">
+  <img class="fundo" src="img/fundo.png" alt="A casa de Neville, a rua e o tabuleiro do jogo">
+  <div class="veu">
+    <h1>VIRGÍ<em>NIA</em></h1>
+    <p>Segure a casa até o amanhecer. Um jogo de defesa de torres baseado em <em>Eu Sou a Lenda</em>.</p>
+    <div><a class="btn" href="#jogar">JOGAR</a><a class="btn escuro" href="https://github.com/abnerdev-07/virginia">CÓDIGO</a></div>
+  </div>
+</div>
+
+<main>
+
+  <section id="jogar">
+    <h2>JOGAR</h2>
+    <div class="moldura jogo">
+      <div class="prop" id="area-jogo">
+        <div class="capa" id="capa">
+          <p style="font-family:var(--pixel);font-size:0.9rem;">PRONTO PARA A NOITE?</p>
+          <button class="btn" id="btn-jogar" type="button">COMEÇAR</button>
+        </div>
+      </div>
+    </div>
+    <p class="suave" style="margin-top:14px;">Roda no navegador, melhor no computador. O jogo só carrega quando você clica. Se não abrir aqui, <a href="jogo/" target="_blank" rel="noopener">abra em outra aba</a>.</p>
+  </section>
+
+  <section id="historia">
+    <h2>A HISTÓRIA</h2>
+    <p>No livro de Richard Matheson, Robert Neville é o último homem vivo depois de uma praga que transformou todo mundo em vampiros. De dia ele sai atrás de suprimentos. De noite ele se tranca em casa e ouve eles chamando do lado de fora.</p>
+    <p>Eu quis viver essas noites do outro lado: o de quem precisa segurar a casa. Os vampiros atravessam a rua e vão direto para a varanda, e tudo o que existe contra eles é alho, cruz e estaca. Os suprimentos caem do céu e quem não pega a tempo perde.</p>
+  </section>
+
+  <section id="como">
+    <h2>COMO JOGAR</h2>
+    <p>Escolha uma defesa na barra de cima, clique numa casa da grade para colocar e clique nas caixas que caem para juntar Suprimentos. Cada vampiro que chega até a casa tira vida dela.</p>
+    <div class="barra-jogo">
+      <div class="carta sel"><span class="n">1</span><img src="img/alho.png" alt="Alho"><b>50</b><small>Alho: fere todos da fileira</small></div>
+      <div class="carta"><span class="n">2</span><img src="img/cruz.png" alt="Cruz"><b>75</b><small>Cruz: fere e deixa lento</small></div>
+      <div class="carta"><span class="n">3</span><img src="img/estaca.png" alt="Estaca"><b>75</b><small>Estaca: dano alto em um</small></div>
+      <div class="carta"><span class="n">4</span><img src="img/estacas.png" alt="Estacas"><b>125</b><small>Estacas: dano alto em três</small></div>
+      <div class="carta"><span class="n">5</span><img src="img/cao_sentado.png" alt="Cachorro" id="icone-cao" style="object-fit:none;object-position:-18px -18px;"><b>100</b><small>Cachorro: gera Suprimentos (só um)</small></div>
+      <div class="carta" style="width:130px"><img src="img/caixote.png" alt="Caixa de suprimentos"><small>Caixas caem do céu. Clique para pegar.</small></div>
+    </div>
+    <p class="suave" style="margin-top:16px;">Teclas <kbd>1</kbd> a <kbd>5</kbd> também escolhem a defesa. <kbd>Espaço</kbd> começa a noite e <kbd>R</kbd> recomeça.</p>
+  </section>
+
+  <section id="personagens">
+    <h2>QUEM ESTÁ NA VARANDA</h2>
+    <div class="col2">
+      <div class="moldura personagem">
+        <div class="palco"><div class="anim" data-img="img/neville_walk.png" data-n="6" data-cols="4" data-fw="64" data-fh="64" data-cx="18" data-cy="12" data-w="28" data-h="42" data-scale="4" data-fps="8" data-flip="1"></div></div>
+        <div><h3>Robert Neville</h3><p class="suave" style="margin:0;">O último homem. Sai da porta quando a primeira noite começa e fica olhando para a rua até o amanhecer.</p></div>
+      </div>
+      <div class="moldura personagem">
+        <div class="palco"><div class="anim" data-img="img/cao_walk.png" data-n="8" data-cols="8" data-fw="100" data-fh="100" data-cx="28" data-cy="32" data-w="40" data-h="34" data-scale="3" data-fps="10"></div></div>
+        <div><h3>O cachorro</h3><p class="suave" style="margin:0;">No livro é um vira-lata marrom e branco, com a orelha esquerda rasgada. No jogo ele senta ao lado do Neville e, de tempos em tempos, late e traz suprimentos.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="noites">
+    <h2>AS QUATRO NOITES</h2>
+    <div class="noites">
+      <div class="moldura noite"><div class="nome"><span>NOITE 1</span>Eles chegam<div class="fil"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div></div><p class="suave" style="margin:0;">Três fileiras abertas, poucos vampiros e um minuto até o sol. Dá tempo de aprender o jogo.</p></div>
+      <div class="moldura noite"><div class="nome"><span>NOITE 2</span>O cheiro de alho<div class="fil"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div></div><p class="suave" style="margin:0;">Eles aprenderam o caminho. Mais vampiros e mais rápidos.</p></div>
+      <div class="moldura noite"><div class="nome"><span>NOITE 3</span>A voz de Virgínia<div class="fil"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div><p class="suave" style="margin:0;">Uma fileira a mais e três ondas seguidas. Alguém chama o seu nome lá fora, e é a voz dela.</p></div>
+      <div class="moldura noite"><div class="nome"><span>NOITE 4</span>O relógio parou<div class="fil"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div><p class="suave" style="margin:0;">Todas as fileiras abertas e uma horda que não para. Só termina quando amanhecer.</p></div>
+    </div>
+  </section>
+
+  <section id="mapa-proc">
+    <h2>MAPA PROCEDURAL</h2>
+    <p>A cada noite o jogo sorteia quais fileiras ficam abertas, onde ficam os obstáculos e onde as caixas podem cair. O sorteio parte de uma <strong>semente</strong>: a mesma semente sempre gera o mesmo mapa. Abaixo está o mesmo método rodando aqui na página.</p>
+    <div class="moldura mapa-area">
+      <div id="mapa"></div>
+      <div>
+        <p style="margin:0 0 4px;">Semente: <strong id="semente">0</strong></p>
+        <p class="legenda" style="margin:0 0 14px;">
+          <i style="background:rgba(127,194,65,0.5)"></i>fileira com vampiros<br>
+          <i style="background:#61523f"></i>obstáculo<br>
+          <i style="background:var(--amarelo);border-radius:50%"></i>ponto onde cai caixa
+        </p>
+        <button class="btn" id="btn-mapa" type="button">OUTRO MAPA</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="capturas" style="display:none">
+    <h2>EM JOGO</h2>
+    <div class="capturas">
+      <div class="moldura" style="display:none"><img src="img/gameplay1.png" alt="Captura do jogo" onload="mostrarCaptura(this)"></div>
+      <div class="moldura" style="display:none"><img src="img/gameplay2.png" alt="Outra captura do jogo" onload="mostrarCaptura(this)"></div>
+    </div>
+  </section>
+
+  <section id="bastidores">
+    <h2>BASTIDORES</h2>
+    <p>Virgínia é a Atividade Final da disciplina, feita sozinho por <strong>Abner Rafael Araújo Monteiro</strong>, aluno de Sistemas de Informação na UEA, em Manaus. O jogo foi feito em Godot 4.7 com GDScript.</p>
+    <p>Todo o planejamento ficou no <a href="https://github.com/users/abnerdev-07/projects/1">quadro do projeto</a>, com tarefas separadas por sprint, e cada passo do jogo está nos commits do <a href="https://github.com/abnerdev-07/virginia">repositório</a>. O cenário, as defesas e as caixas são desenhos meus.</p>
+  </section>
+
+  <section id="creditos">
+    <h2>CRÉDITOS</h2>
+    <p>Os gráficos que não são meus vêm do itch.io e foram usados conforme a licença de cada autor.</p>
+    <div class="moldura rolar">
+      <table>
+        <thead><tr><th>Uso no jogo</th><th>Autor e pack</th><th>Licença</th></tr></thead>
+        <tbody>
+          <tr><td>Neville</td><td><a href="https://szadiart.itch.io/rpg-main-character">Szadi art., RPG Main Character</a></td><td>Uso pessoal ou comercial, edição permitida</td></tr>
+          <tr><td>Cachorro</td><td><a href="https://toffeecraft.itch.io/dog-mega-bundle">ToffeeCraft, Dog Mega Bundle (grátis)</a></td><td>Licença do autor, uso em jogos permitido</td></tr>
+          <tr><td>Jipe e carro da rua</td><td><a href="https://minzinn.itch.io/pixelvehicles">MinZinn, Free topdown vehicles in pixel art</a></td><td>CC BY 4.0</td></tr>
+          <tr><td>Vampiros</td><td>Pack de vampiros do itch.io</td><td>Licença incluída no pack</td></tr>
+          <tr><td>Casa, árvores e ambientação</td><td>Packs de cenário do itch.io</td><td>Licença incluída nos packs</td></tr>
+          <tr><td>Alho, cruz, estacas, caixa, fundo e tabuleiro</td><td>Abner Monteiro</td><td>Arte própria</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="suave" style="margin-top:14px;">Livro de origem: <em>Eu Sou a Lenda</em> (<em>I Am Legend</em>), Richard Matheson, 1954.</p>
+  </section>
+
+</main>
+
+<footer>Virgínia, 2026. Abner Monteiro, UEA.</footer>
+
+<script>
+  // as capturas de tela só aparecem se os arquivos existirem
+  function mostrarCaptura(img) {
+    img.closest('.moldura').style.display = 'block';
+    document.getElementById('capturas').style.display = 'block';
+  }
+  // carrega o jogo só quando clicar
+  document.getElementById('btn-jogar').addEventListener('click', function () {
+    var area = document.getElementById('area-jogo');
+    var f = document.createElement('iframe');
+    f.src = 'jogo/'; f.title = 'Virgínia'; f.allow = 'autoplay; fullscreen';
+    f.setAttribute('allowfullscreen', '');
+    area.replaceChild(f, document.getElementById('capa'));
+  });
+
+  // animações de sprite: recorta quadros de uma imagem em grade
+  document.querySelectorAll('.anim').forEach(function (el) {
+    var d = el.dataset, s = +d.scale, n = +d.n, cols = +d.cols, fw = +d.fw, fh = +d.fh;
+    var cx = +d.cx, cy = +d.cy, w = +d.w, h = +d.h, fps = +d.fps;
+    var img = new Image();
+    img.onload = function () {
+      el.style.width = (w * s) + 'px';
+      el.style.height = (h * s) + 'px';
+      el.style.backgroundImage = 'url(' + d.img + ')';
+      el.style.backgroundSize = (img.naturalWidth * s) + 'px ' + (img.naturalHeight * s) + 'px';
+      el.style.backgroundRepeat = 'no-repeat';
+      if (d.flip) el.style.transform = 'scaleX(-1)';
+      var i = 0;
+      function quadro() {
+        var x = (i % cols) * fw + cx, y = Math.floor(i / cols) * fh + cy;
+        el.style.backgroundPosition = (-x * s) + 'px ' + (-y * s) + 'px';
+        i = (i + 1) % n;
+      }
+      quadro();
+      setInterval(quadro, 1000 / fps);
+    };
+    img.src = d.img;
+  });
+
+  // mapa procedural: mesmo método do jogo (semente, fileiras, obstáculos, pontos)
+  function rng(semente) {
+    var a = semente >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function entre(r, a, b) { return a + Math.floor(r() * (b - a + 1)); }
+  function embaralhar(lista, r) {
+    for (var i = lista.length - 1; i > 0; i--) {
+      var j = Math.floor(r() * (i + 1)), t = lista[i]; lista[i] = lista[j]; lista[j] = t;
+    }
+  }
+  function gerar(semente, colunas, linhas) {
+    var r = rng(semente);
+    var idx = []; for (var i = 0; i < linhas; i++) idx.push(i);
+    embaralhar(idx, r);
+    var fileiras = idx.slice(0, entre(r, 3, linhas));
+    var obst = {};
+    fileiras.forEach(function (f) {
+      var meio = []; for (var c = 1; c < colunas - 1; c++) meio.push(c);
+      embaralhar(meio, r);
+      var q = entre(r, 0, 2);
+      for (var k = 0; k < q; k++) obst[meio[k] + ',' + f] = true;
+    });
+    var livres = [];
+    fileiras.forEach(function (f) {
+      for (var c = 1; c < colunas - 1; c++) if (!obst[c + ',' + f]) livres.push([c, f]);
+    });
+    embaralhar(livres, r);
+    var sup = {};
+    livres.slice(0, entre(r, 4, 6)).forEach(function (p) { sup[p[0] + ',' + p[1]] = true; });
+    return { fileiras: fileiras, obst: obst, sup: sup };
+  }
+  function desenhar() {
+    var semente = Math.floor(Math.random() * 99999) + 1;
+    var m = gerar(semente, 9, 5), box = document.getElementById('mapa');
+    box.innerHTML = '';
+    for (var y = 0; y < 5; y++) for (var x = 0; x < 9; x++) {
+      var c = document.createElement('div');
+      if (m.fileiras.indexOf(y) >= 0) c.className = 'ativa';
+      if (m.obst[x + ',' + y]) c.className += ' obs';
+      if (m.sup[x + ',' + y]) c.className += ' sup';
+      box.appendChild(c);
+    }
+    document.getElementById('semente').textContent = semente;
+  }
+  document.getElementById('btn-mapa').addEventListener('click', desenhar);
+  desenhar();
+</script>
+</body>
+</html>
